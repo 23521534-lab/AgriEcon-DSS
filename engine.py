@@ -1,199 +1,143 @@
-"""AgriEcon-DSS decision engine (pure functions, no Streamlit dependency).
-
-Methodology is unchanged from the original package:
-
-    Decision score = w_s * Suitability + w_p * NormalizedProfit - w_r * PriceRisk
-
-Suitability  : Random Forest predict_proba for the crop class.
-Profit       : (historical yield x scenario price) - scenario cost, per hectare,
-               min-max normalised over the *comparable* reference group.
-Price risk   : pre-computed FAOSTAT producer-price-index proxy (0 = lowest, 1 = highest
-               among the 5 target crops); used as-is.
+"""AgriEcon-DSS engine: conditional research integration (IS254).
+Uses the supplied 22-class LightGBM artifact, T3.3b candidate-mass screening,
+T3.3c Ledoit-Wolf/Mahalanobis crop profiles, and T3.4c-3.10 economic decision modules.
+This is NOT field validated; all recommendations are conditional research outputs.
 """
-from __future__ import annotations
-
-import warnings
 from pathlib import Path
-
+import json, warnings
 import joblib
 import numpy as np
 import pandas as pd
+from modules import suitability_module as agr
+from modules import compatibility_module as compat
+from modules import constraint_filtering as constraints
+from modules import profitability_module as profit
+from modules import normalization_module as norm
+from modules import weighted_scoring_module as scoring
+from modules import ranking_module as ranking
+from modules import risk_preference_module as preferences
+from modules import explanation_module as explanation
 
-CROPS = {"banana": "Banana", "chickpea": "Chickpea", "maize": "Maize",
-         "pigeonpea": "Pigeonpea", "rice": "Rice"}
+CROPS=['blackgram','chickpea','lentil','maize','mungbean','pigeonpea','rice']
+CROP_LABELS={'blackgram':'Blackgram','chickpea':'Chickpea','lentil':'Lentil','maize':'Maize','mungbean':'Mungbean','pigeonpea':'Pigeonpea','rice':'Rice'}
+PROFILES={'Risk-averse':(.40,.20,.40),'Balanced':(.40,.40,.20),'Risk-seeking':(.40,.50,.10)}
 
-# (suitability, profitability, price-risk) -- each sums to 1.0
-PROFILES = {
-    "Risk-averse": (0.40, 0.20, 0.40),
-    "Balanced": (0.40, 0.40, 0.20),
-    "Risk-seeking": (0.40, 0.50, 0.10),
-}
-
-LIMITED_TOKENS = {"LIMITED", "PARTIAL", "LIMITED_COMPARABILITY"}
-
-
-# ----------------------------------------------------------------- loading
-def load_bundle(root: Path):
-    path = Path(root) / "models" / "suitability_random_forest_5crops.joblib"
+def load_bundle(root):
+    root=Path(root)
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        return joblib.load(path)
+        warnings.simplefilter('ignore')
+        classifier=joblib.load(root/'models/t3_3/22_classes.joblib')
+        profiles=joblib.load(root/'models/t3_3c/crop_profiles.joblib')
+    if classifier.get('features') != profiles.get('features') or profiles.get('crops') != CROPS:
+        raise ValueError('Model/profile feature or crop schema mismatch')
+    return {'classifier':classifier,'profiles':profiles}
 
+def load_tables(root):
+    root=Path(root)
+    economic=pd.read_csv(root/'data/economic_reference.csv')
+    risk=pd.read_csv(root/'data/price_risk_reference.csv')
+    reference=pd.read_csv(root/'data/profitability_reference.csv')
+    # Check that the yield/price/cost baseline is the same across source tables.
+    chk=economic.merge(reference,on='crop_id',suffixes=('_econ','_profit'),validate='one_to_one')
+    for a,b in [('historical_yield','estimated_yield'),('reference_price_econ','reference_price_profit'),('reference_cost_econ','reference_cost_profit')]:
+        if not np.allclose(chk[a],chk[b],rtol=1e-10,atol=1e-8): raise ValueError(f'Economic reference mismatch: {a}')
+    economic=economic.drop(columns=['price_cv']).merge(risk,on='crop_id',validate='one_to_one')
+    if set(economic.crop_id)!=set(CROPS) or len(economic)!=7: raise ValueError('Economic table must contain exactly seven target crops')
+    return economic,reference,risk
 
-def load_tables(root: Path):
-    """Return (dataset_a, merged economic table, price-risk table)."""
-    data = Path(root) / "data"
-    d = pd.read_csv(data / "dataset_a_5crops.csv")
-    e = pd.read_csv(data / "economic_baseline_5crops.csv")
-    r = pd.read_csv(data / "price_risk_5crops.csv")
-    q = pd.read_csv(data / "economic_quality_5crops.csv")
-    c = pd.read_csv(data / "cost_comparability_5crops.csv")
-    for x in (e, r, q, c):
-        x["crop_id"] = x["crop_id"].astype(str).str.lower()
-
-    # Columns that exist in several files get explicit, source-tagged names so that
-    # no merge silently overwrites or drops a column used later.
-    c = c.rename(columns={"cost_comparability": "cost_comparability_file",
-                          "avg_cost_inr_ha": "cost_file_avg_inr_ha"})
-    q = q.rename(columns={"avg_cost_inr_ha": "quality_file_avg_cost_inr_ha",
-                          "avg_profit_inr_ha": "quality_file_avg_profit_inr_ha"})
-    e = (e.merge(r[["crop_id", "risk_measure", "risk_period", "risk_interpretation"]],
-                 on="crop_id", validate="one_to_one")
-          .merge(q[["crop_id", "economic_quality_flag", "economic_quality_note",
-                    "quality_file_avg_cost_inr_ha", "quality_file_avg_profit_inr_ha"]],
-                 on="crop_id", validate="one_to_one")
-          .merge(c[["crop_id", "cost_definition", "cost_geography", "comparability_note",
-                    "cost_comparability_file", "cost_file_avg_inr_ha"]],
-                 on="crop_id", validate="one_to_one"))
-    e["crop"] = e.crop_id.map(CROPS)
-    # A crop is "limited" if ANY of the three project files flags it.
-    flags = pd.DataFrame({
-        "a": e.cost_comparability.astype(str).str.upper().isin(LIMITED_TOKENS),
-        "b": e.cost_comparability_file.astype(str).str.upper().isin(LIMITED_TOKENS),
-        "c": e.economic_quality_flag.astype(str).str.upper().isin(LIMITED_TOKENS)})
-    e["limited_cost"] = flags.any(axis=1)
-    return d, e, r
-
-
-# ---------------------------------------------------------------- helpers
 def normalize_weights(w):
-    w = np.asarray(w, dtype=float)
-    if (w < 0).any() or not np.isfinite(w).all() or w.sum() <= 0:
-        return np.asarray(PROFILES["Balanced"], dtype=float)
-    return w / w.sum()
+    if isinstance(w,dict): return {k:float(v) for k,v in w.items()}
+    a=np.asarray(w,dtype=float)
+    if a.shape!=(3,) or not np.isfinite(a).all() or (a<0).any() or a.sum()<=0: a=np.array(PROFILES['Balanced'])
+    a=a/a.sum()
+    return dict(zip(['w_s','w_p','w_r'],a.tolist()))
 
+def suitability_table(bundle, inputs, suitability_config):
+    scores,info=agr.suitability_scores(inputs,bundle['classifier'],suitability_config)
+    # Crop-profile compatibility is a separate criterion, not class probability.
+    comp=compat.assess(inputs,bundle['profiles'],0.05)
+    out=comp.merge(scores[['crop_id','suitability_score','HC02']].rename(columns={'suitability_score':'class_probability','HC02':'class_gate'}),on='crop_id',validate='one_to_one')
+    out=out.rename(columns={'suitability_score':'compatibility_score','HC02':'compatibility_gate'})
+    out['candidate_mass']=info.get('candidate_mass',np.nan)
+    out['agronomic_status']=info['status']
+    if info['status']=='OUTSIDE_TRAINING_RANGE' or out.compatibility_gate.eq('PENDING').any():
+        out['hybrid_gate']='PENDING'
+        out['suitability_score']=np.nan
+    else:
+        passed=(out.compatibility_gate.eq('PASS') & out.class_gate.eq('PASS') & (float(info.get('candidate_mass',0))>=float(suitability_config['candidate_mass_min'])))
+        out['hybrid_gate']=np.where(passed,'PASS','FAIL')
+        out['suitability_score']=out.compatibility_score
+    return out,info
 
-def suitability_table(bundle, x: dict) -> pd.DataFrame:
-    """Random Forest class probabilities for one input record (feature order from bundle)."""
-    model, feats = bundle["model"], bundle["features"]
-    row = pd.DataFrame([[float(x[f]) for f in feats]], columns=feats)
-    probs = model.predict_proba(row)[0]
-    return pd.DataFrame({"crop_id": [str(c).lower() for c in model.classes_],
-                         "suitability": probs})
+def score_alternatives(bundle,economic,reference,inputs,area,budget,weights,price_change=0,cost_change=0,k=3):
+    area=profit.numeric(area); budget=profit.numeric(budget)
+    pc=profit.numeric(price_change); cc=profit.numeric(cost_change)
+    if area<=0 or budget<0 or not(-.30<=pc<=.30 and -.30<=cc<=.30): raise ValueError('Area/budget invalid or scenario shock outside ±30%')
+    cfg=json.loads((Path(__file__).parent/'config/suitability_config.json').read_text())
+    s,info=suitability_table(bundle,inputs,cfg)
+    ref=reference.copy(); ref['reference_price']*=1+pc; ref['reference_cost']*=1+cc
+    e=profit.estimate_profitability(ref,area,budget).drop(columns=['HC03','total_cost'])
+    t=e.merge(economic[['crop_id','price_cv','n_years','selection_status']],on='crop_id',validate='one_to_one').merge(s,on='crop_id',validate='one_to_one')
+    t['total_cost']=t.reference_cost*area
+    # HC01: target crop; HC02: hybrid gate; HC03: budget; HC04: data integrity/comparability.
+    t['HC01']=np.where(t.crop_id.isin(CROPS),'PASS','FAIL')
+    # HC02 remains PENDING: the source rule register marks its threshold as THRESHOLD_PENDING.
+    # The hybrid gate is retained as diagnostic evidence only, not an approved hard constraint.
+    t['HC02']='PENDING'
+    t['HC03']=np.where(t.total_cost<=budget,'PASS','FAIL')
+    valid=(np.isfinite(t[['estimated_yield','reference_price','reference_cost','price_cv','suitability_score']]).all(axis=1)
+           & t.reference_cost.gt(0) & t.price_cv.ge(0) & t.selection_status.eq('INCLUDE_CONDITIONAL'))
+    # HC04 cannot PASS until economic comparability is explicitly confirmed in config.
+    comparability_confirmed=bool(json.loads((Path(__file__).parent/'config/constraint_config.json').read_text()).get('comparability_confirmed',False))
+    t['HC04']=np.where(valid & comparability_confirmed,'PASS','PENDING')
+    checks=t[['HC01','HC02','HC03','HC04']]
+    t['feasibility_status']=np.select([checks.eq('FAIL').any(axis=1),checks.eq('PENDING').any(axis=1)],['INFEASIBLE','PENDING'],default='FEASIBLE')
+    t['feasible']=t.feasibility_status.eq('FEASIBLE')
+    t['exclusion_reasons']=checks.apply(lambda r:'; '.join(f'{h}:{v}' for h,v in r.items() if v!='PASS'),axis=1)
+    engine_cfg=json.loads((Path(__file__).parent/'config/engine_config.json').read_text())
+    t['fixture_only']=bool(engine_cfg['normalization'].get('fixture_only',True)); t['profile']='custom'; t['price_change']=pc; t['cost_change']=cc
+    t['ranking_scope']='EXPLORATORY_CONDITIONAL_ONLY'
+    bounds=engine_cfg['normalization']['bounds']
+    # Exploratory ranking pool: only HC01 and HC03 must PASS; unresolved HC02/HC04 remain PENDING.
+    # These rows are never relabelled FEASIBLE and must not be presented as validated recommendations.
+    ranking_pool=(t.HC01.eq('PASS') & t.HC03.eq('PASS') & t[['estimated_yield','reference_price','reference_cost','price_cv','suitability_score']].apply(lambda c: np.isfinite(pd.to_numeric(c,errors='coerce'))).all(axis=1))
+    f=t.loc[ranking_pool].copy()
+    if not f.empty:
+        f=norm.normalize_criteria(f,bounds)
+        w=normalize_weights(weights)
+        f=scoring.weighted_score(f,w,include_pending=True)
+        ranked=ranking.rank_candidates(f,include_pending=True)
+    else: ranked=pd.DataFrame(columns=['crop_id','rank','decision_score','suitability_contribution','profit_contribution','risk_penalty'])
+    explained=explanation.explain(t,ranked,k)
+    explained['agronomic_note']='Exploratory compatibility score; not biological feasibility.'
+    if len(ranked):
+        top=ranked.head(int(k)).copy()
+        pairs=pd.DataFrame([explanation.compare(ranked.iloc[0],r,allow_pending=True) for _,r in ranked.iloc[1:].iterrows()])
+    else:
+        top=ranked.copy(); pairs=pd.DataFrame()
+    meta={'scope':'CONDITIONAL_RESEARCH_ONLY','agronomic_status':info['status'],'candidate_mass':info.get('candidate_mass'),
+          'requested_k':int(k),'actual_k':len(top),'weights':normalize_weights(weights),'status':'EXPLORATORY_RANKING_AVAILABLE' if len(top) else 'NO_EXPLORATORY_CANDIDATE',
+          'ranking_ready':False,'decision_engine_ready':False,'field_validated':False,
+          'fixture_only':bool(engine_cfg['normalization'].get('fixture_only',True)),
+          'ranking_scope':'EXPLORATORY_CONDITIONAL_ONLY','HC02_policy_status':'THRESHOLD_PENDING',
+          'HC04_comparability_confirmed':comparability_confirmed,
+          'limitations':['Historical median yield, not a yield prediction','Wholesale price and projected economic cost proxies','Six annual observations; price CV is descriptive','Exploratory hybrid gate; no field validation','NPK units and rainfall period unverified','HC02 threshold is pending; hybrid gate is diagnostic only','HC04 comparability is not confirmed','Exploratory ranking is not a feasibility approval','Ranking policy remains conditional research; not field validated']}
+    return {'candidates':explained,'ranked':ranked,'top_k':top,'pairwise':pairs,'suitability':s,'metadata':meta}
 
-
-def minmax(s: pd.Series) -> pd.Series:
-    lo, hi = float(s.min()), float(s.max())
-    return pd.Series(0.5, index=s.index) if np.isclose(lo, hi) else (s - lo) / (hi - lo)
-
-
-# ------------------------------------------------------------ main engine
-def score_alternatives(e: pd.DataFrame, suit: pd.DataFrame, area: float, budget: float,
-                       w, pshock: float = 0.0, cshock: float = 0.0,
-                       include_limited: bool = False) -> pd.DataFrame:
-    """Score and rank crops. Returns one row per crop; `rank` is NaN if not rankable."""
-    ws, wp, wr = normalize_weights(w)
-    t = e.merge(suit, on="crop_id", validate="one_to_one").copy()
-
-    # --- economics (units: INR/kg, kg/ha, INR/ha) ---------------------------
-    t["scenario_price"] = t.expected_price_inr_kg * (1 + pshock)
-    t["scenario_cost"] = t.expected_cost_inr_ha * (1 + cshock)
-    t["revenue_ha"] = t.expected_yield_kg_ha * t.scenario_price
-    t["profit_ha"] = t.revenue_ha - t.scenario_cost
-    t["roi_pct"] = 100.0 * t.profit_ha / t.scenario_cost
-    t["total_cost"] = t.scenario_cost * area
-
-    # --- normalisation over the comparable reference group ------------------
-    ref = t["profit_ha"] if include_limited else t.loc[~t.limited_cost, "profit_ha"]
-    pmin, pmax = float(ref.min()), float(ref.max())
-    t["profit_norm"] = (0.5 if np.isclose(pmin, pmax)
-                        else ((t.profit_ha - pmin) / (pmax - pmin)).clip(0, 1))
-    t["profit_norm"] = t["profit_norm"].astype(float)
-    t["risk_norm"] = t.risk_score.clip(0, 1)
-
-    # --- additive weighted score -------------------------------------------
-    t["suitability_contribution"] = ws * t.suitability
-    t["profit_contribution"] = wp * t.profit_norm
-    t["risk_penalty"] = wr * t.risk_norm
-    t["decision_score"] = t.suitability_contribution + t.profit_contribution - t.risk_penalty
-    # Constant shift by +w_r (does not change order): = ws*S + wp*P + wr*(1-R), range 0..1
-    t["score_0_1"] = (t.decision_score + wr).clip(0, 1)
-
-    # --- screening ----------------------------------------------------------
-    t["budget_ok"] = t.total_cost <= budget
-    t["comparable_ok"] = include_limited | ~t.limited_cost
-    t["rankable"] = t.budget_ok & t.comparable_ok
-    t["reason"] = np.select(
-        [~t.budget_ok & ~t.comparable_ok, ~t.budget_ok, ~t.comparable_ok],
-        ["Excluded: over budget AND limited cost comparability",
-         "Excluded: estimated total cost exceeds budget",
-         "Excluded by default: limited cost comparability (enable override to include)"],
-        default="Passed screening")
-
-    # --- ranking with explicit, deterministic tie handling -------------------
-    t["_s"] = t.decision_score.round(9)
-    t = t.sort_values(["rankable", "_s", "suitability", "crop_id"],
-                      ascending=[False, False, False, True]).drop(columns="_s").reset_index(drop=True)
-    t["rank"] = np.nan
-    n = int(t.rankable.sum())
-    if n:
-        t.loc[t.rankable, "rank"] = np.arange(1, n + 1)
-    return t
-
-
-def weight_sensitivity(t: pd.DataFrame, w, n_sim: int = 500, seed: int = 42,
-                       spread: float = 0.20) -> pd.DataFrame:
-    """% of simulations in which each rankable crop ranks first (weights perturbed +/-spread)."""
-    f = t[t.rankable]
-    if f.empty:
-        return pd.DataFrame(columns=["crop_id", "crop", "first_place_pct"])
-    rng = np.random.default_rng(seed)
-    base = normalize_weights(w)
-    S, P, R = f.suitability.to_numpy(), f.profit_norm.to_numpy(), f.risk_norm.to_numpy()
-    counts = np.zeros(len(f))
+def weight_sensitivity(result,weights,n_sim=300,seed=42):
+    f=result['ranked']
+    if f.empty:return pd.DataFrame(columns=['crop_id','first_place_pct'])
+    rng=np.random.default_rng(seed); base=np.array(list(normalize_weights(weights).values())); counts=np.zeros(len(f))
     for _ in range(n_sim):
-        ww = np.maximum(1e-3, base * rng.uniform(1 - spread, 1 + spread, 3))
-        ww = ww / ww.sum()
-        counts[int(np.argmax(ww[0] * S + ww[1] * P - ww[2] * R))] += 1
-    out = pd.DataFrame({"crop_id": f.crop_id.to_numpy(), "crop": f.crop.to_numpy(),
-                        "first_place_pct": 100.0 * counts / n_sim})
-    return out.sort_values("first_place_pct", ascending=False).reset_index(drop=True)
+        w=np.maximum(.001,base*rng.uniform(.8,1.2,3));w=w/w.sum()
+        scores=w[0]*f.suitability_normalized.to_numpy()+w[1]*f.profit_normalized.to_numpy()-w[2]*f.risk_normalized.to_numpy()
+        counts[int(np.argmax(scores))]+=1
+    return pd.DataFrame({'crop_id':f.crop_id,'first_place_pct':100*counts/n_sim}).sort_values('first_place_pct',ascending=False)
 
-
-def shock_grid(e, suit, area, budget, w, include_limited, shocks=(-30, -20, -10, 0, 10, 20, 30)):
-    """Rank-1 crop for every (price shock, cost shock) pair."""
-    rows = []
-    for ps in shocks:
-        for cs in shocks:
-            t = score_alternatives(e, suit, area, budget, w, ps / 100, cs / 100, include_limited)
-            top = t[t.rankable]
-            rows.append({"price_shock": ps, "cost_shock": cs,
-                         "top_crop": top.iloc[0].crop if len(top) else "None feasible"})
+def shock_grid(bundle,economic,reference,inputs,area,budget,weights,k=1):
+    rows=[]
+    for ps in [-30,-20,-10,0,10,20,30]:
+        for cs in [-30,-20,-10,0,10,20,30]:
+            r=score_alternatives(bundle,economic,reference,inputs,area,budget,weights,ps/100,cs/100,k)
+            rows.append({'price_shock_pct':ps,'cost_shock_pct':cs,'top_crop':r['top_k'].iloc[0].crop_id if len(r['top_k']) else 'No exploratory candidate'})
     return pd.DataFrame(rows)
-
-
-EXPORT_COLS = ["rank", "crop", "suitability", "scenario_price", "expected_yield_kg_ha", "scenario_cost",
-               "revenue_ha", "profit_ha", "roi_pct", "total_cost", "risk_score", "profit_norm",
-               "suitability_contribution", "profit_contribution", "risk_penalty",
-               "decision_score", "score_0_1"]
-
-
-def build_export(top: pd.DataFrame, run: dict, w, include_limited: bool) -> pd.DataFrame:
-    """Top-K table for CSV download, with the run parameters recorded in the first column."""
-    ws, wp, wr = normalize_weights(w)
-    out = top[EXPORT_COLS].copy()
-    out.insert(0, "run_parameters",
-               f"area_ha={run['area']};budget_inr={run['budget']:.0f};price_shock={run['pshock']:+.0%};"
-               f"cost_shock={run['cshock']:+.0%};weights={ws:.2f}/{wp:.2f}/{wr:.2f};"
-               f"banana_override={include_limited}")
-    return out
