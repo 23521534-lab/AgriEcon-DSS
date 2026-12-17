@@ -1,0 +1,45 @@
+{
+  "package": "AgriEcon-DSS fixture-consistency corrected conditional research integration",
+  "status": "conditional research prototype; HC02/HC04 pending; exploratory ranking only; fixture outputs reconciled",
+  "updated_files": [
+    "README.md",
+    "UPDATE_MANIFEST.json",
+    "app.py",
+    "config/constraint_config.json",
+    "config/normalization_config.json",
+    "data/hard_constraint_rules.csv",
+    "data/research_fixture_user_candidates.csv",
+    "data/research_fixture_user_ranked.csv",
+    "engine.py",
+    "modules/explanation_module.py",
+    "modules/ranking_module.py",
+    "modules/weighted_scoring_module.py",
+    "requirements.txt",
+    "tests/run_tests.py"
+  ],
+  "added_files": [
+    "config/*",
+    "data/*",
+    "data/RESEARCH_FIXTURE_NOTICE.md",
+    "models/t3_3/22_classes.joblib",
+    "models/t3_3c/crop_profiles.joblib",
+    "modules/*"
+  ],
+  "source_packages": [
+    "AgriEcon-DSS-main (2)(1).zip",
+    "DSS_Streamlit_Integration_Pack(2).zip",
+    "models-20261217T194922Z-1-001(2).zip",
+    "decision_model_design-20261217T194151Z-1-001(2).zip"
+  ],
+  "known_missing_source": "No final integrated Dataset B V2 CSV was present; used the supplied T3.4c seven-crop six-year economic reference and T3.5 price-risk reference.",
+  "notes": [
+    "HC02 remains PENDING because source rule register says THRESHOLD_PENDING; hybrid gate is diagnostic only.",
+    "HC04 remains PENDING until comparability_confirmed is true; rule register matches constraint_config.json.",
+    "Fixture candidates reconciled to HC02/HC04 PENDING, feasibility PENDING, feasible=false, fixture_only=true.",
+    "Precomputed ranked fixture is intentionally header-only; stale Rice FEASIBLE result removed.",
+    "Scenario no-result label is 'No exploratory candidate'.",
+    "Exploratory ranking is not feasibility approval or field validation.",
+    "fixture_only=true, ranking_ready=false, decision_engine_ready=false, field_validated=false are preserved.",
+    "Integrated T3.10 M3 bounds remain authoritative and synchronized."
+  ]
+}

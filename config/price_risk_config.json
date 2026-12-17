@@ -1,0 +1,23 @@
+{
+  "task": "T3.5",
+  "scope": "CONDITIONAL_RESEARCH_ONLY",
+  "criterion": "price_cv",
+  "direction": "minimize",
+  "unit": "dimensionless ratio",
+  "ddof": 1,
+  "years": [
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023
+  ],
+  "price_risk_module_ready": true,
+  "ranking_ready": false,
+  "limitations": [
+    "Six annual nominal wholesale price proxies; unit and farmgate equivalence unverified",
+    "CV includes trend and is not future loss probability",
+    "Pareto analysis excludes agronomic suitability and budget"
+  ]
+}

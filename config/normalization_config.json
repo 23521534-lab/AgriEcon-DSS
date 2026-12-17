@@ -1,0 +1,24 @@
+{
+  "task": "T3.10",
+  "scope": "CONDITIONAL_RESEARCH_ONLY",
+  "bounds": {
+    "estimated_profit": {
+      "min": -11569.933375000008,
+      "max": 47866.32543750001
+    },
+    "price_cv": {
+      "min": 0.0949287179857525,
+      "max": 0.2940879115546989
+    }
+  },
+  "suitability_method": "identity",
+  "risk_direction": "minimize",
+  "constant_policy": "neutral_0.5",
+  "out_of_range_policy": "clip_and_flag",
+  "score_formula": "w_s*S + w_p*P - w_r*R",
+  "ranking_ready": false,
+  "normalization_module_ready": true,
+  "normalization_method": "M3",
+  "bounds_source": "config/engine_config.json :: normalization (T3.10 integrated pipeline)",
+  "upstream_T3_6_bounds_preserved_in_source_design": "7640.415000000001 to 23710.921875; not used by integrated T3.10 ranking"
+}

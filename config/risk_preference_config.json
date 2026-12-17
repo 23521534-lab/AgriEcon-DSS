@@ -1,0 +1,52 @@
+{
+  "task": "T3.10",
+  "scope": "CONDITIONAL_RESEARCH_ONLY",
+  "normalization_method": "M3",
+  "bounds": {
+    "estimated_profit": {
+      "min": -11569.933375000008,
+      "max": 47866.32543750001
+    },
+    "price_cv": {
+      "min": 0.0949287179857525,
+      "max": 0.2940879115546989
+    }
+  },
+  "profiles": {
+    "risk_averse": {
+      "w_s": 0.4,
+      "w_p": 0.2,
+      "w_r": 0.4
+    },
+    "balanced": {
+      "w_s": 0.4,
+      "w_p": 0.4,
+      "w_r": 0.2
+    },
+    "risk_seeking": {
+      "w_s": 0.4,
+      "w_p": 0.5,
+      "w_r": 0.1
+    }
+  },
+  "default_profile": "balanced",
+  "policy_status": "PROPOSED_RESEARCH_POLICY",
+  "decision_engine_ready": false,
+  "fixture_only": true,
+  "shock_levels": [
+    -0.3,
+    -0.2,
+    -0.1,
+    0,
+    0.1,
+    0.2,
+    0.3
+  ],
+  "limitations": [
+    "Weights are illustrative, not elicited preferences",
+    "Equal suitability fixture cannot identify suitability weight",
+    "M3 reduces marginal profit sensitivity",
+    "Outside shock envelope clipping possible",
+    "Historical risk fixed; no field validation"
+  ]
+}

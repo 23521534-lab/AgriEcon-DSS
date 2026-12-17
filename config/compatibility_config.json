@@ -1,0 +1,34 @@
+{
+  "task": "T3.3c",
+  "scope": "CONDITIONAL_RESEARCH_ONLY",
+  "features": [
+    "N",
+    "P",
+    "K",
+    "temperature",
+    "humidity",
+    "ph",
+    "rainfall"
+  ],
+  "alternatives": [
+    "blackgram",
+    "chickpea",
+    "lentil",
+    "maize",
+    "mungbean",
+    "pigeonpea",
+    "rice"
+  ],
+  "suitability_min": 0.05,
+  "normalization": "identity",
+  "ranking_ready": false,
+  "policy_status": "EXPLORATORY_REVIEW_REQUIRED",
+  "source_sha256": "4ef961bfefb7654a0797e8fce7b0d36b04bb08da050715ed9525173e725b2547",
+  "limitations": [
+    "Single-label data",
+    "No biological validation",
+    "Reused test benchmark",
+    "Threshold exploratory",
+    "NPK units and rainfall period unverified"
+  ]
+}

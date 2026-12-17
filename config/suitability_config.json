@@ -1,0 +1,51 @@
+{
+  "task": "T3.3b",
+  "scope": "CONDITIONAL_RESEARCH_ONLY",
+  "features": [
+    "N",
+    "P",
+    "K",
+    "temperature",
+    "humidity",
+    "ph",
+    "rainfall"
+  ],
+  "alternatives": [
+    "blackgram",
+    "chickpea",
+    "lentil",
+    "maize",
+    "mungbean",
+    "pigeonpea",
+    "rice"
+  ],
+  "primary_model": "22_classes",
+  "model_path": "models/t3_3/22_classes.joblib",
+  "model_sha256": "e90b95c4f4f3587cf56583d0f59f478aabe30a67c3116a6ab2b30d712ccdcb07",
+  "source_sha256": "4ef961bfefb7654a0797e8fce7b0d36b04bb08da050715ed9525173e725b2547",
+  "suitability_min": 0.9,
+  "candidate_mass_min": 0.9,
+  "threshold_source": "nested training OOF",
+  "oof_policy": {
+    "suitability_min": 0.9,
+    "candidate_mass_min": 0.9,
+    "true_label_retention": 0.9785714285714285,
+    "outside_acceptance": 0.0008333333333333334,
+    "mean_candidates": 0.3119318181818182
+  },
+  "normalization": "identity",
+  "ranking_ready": false,
+  "versions": {
+    "sklearn": "1.6.1",
+    "xgboost": "3.4.1",
+    "lightgbm": "4.6.0"
+  },
+  "limitations": [
+    "NPK units and rainfall period unverified",
+    "No field-level external validation",
+    "Class probabilities are relative label evidence, not biological feasibility",
+    "Research screening thresholds only; no biological validation",
+    "Marginal range check only",
+    "Model selection reused training data; OOF conditional on selected family"
+  ]
+}

@@ -1,0 +1,4 @@
+profile,w_s,w_p,w_r,label
+risk_averse,0.4,0.2,0.4,Risk-averse
+balanced,0.4,0.4,0.2,Balanced
+risk_seeking,0.4,0.5,0.1,Risk-tolerant

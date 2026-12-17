@@ -1,0 +1,13 @@
+{
+  "task": "T3.11",
+  "scope": "CONDITIONAL_RESEARCH_ONLY",
+  "fixture_only": true,
+  "normalization_method": "M3",
+  "decision_engine_ready": false,
+  "explanation_method": "rule_based_score_decomposition",
+  "limitations": [
+    "HC02 and HC04 assumed in fixture",
+    "Historical economic proxies",
+    "No field validation"
+  ]
+}

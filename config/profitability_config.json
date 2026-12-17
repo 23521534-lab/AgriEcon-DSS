@@ -1,0 +1,19 @@
+{
+  "task": "T3.4d",
+  "scope": "CONDITIONAL_RESEARCH_ONLY",
+  "yield_method": "HISTORICAL_MEDIAN_ALL_CROPS",
+  "criterion": "estimated_profit",
+  "criterion_unit": "INR/ha",
+  "direction": "maximize",
+  "budget_constraint": "total_cost <= budget",
+  "ranking_ready": false,
+  "profitability_module_ready": true,
+  "limitations": [
+    "Nominal historical reference, not forecast",
+    "Wholesale price proxy; unit and farmgate equivalence unverified",
+    "Projected A2+FL cost proxy includes imputed family labor",
+    "National historical yield; no field-level validation",
+    "Area scaling assumes constant per-ha cost",
+    "Six historical years; median components not joint expected profit"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "task": "T3.7",
+  "scope": "CONDITIONAL_RESEARCH_ONLY",
+  "formula": "w_s*S + w_p*P - w_r*R",
+  "profiles": {
+    "risk_averse": {
+      "w_s": 0.4,
+      "w_p": 0.2,
+      "w_r": 0.4
+    },
+    "balanced": {
+      "w_s": 0.4,
+      "w_p": 0.4,
+      "w_r": 0.2
+    },
+    "risk_seeking": {
+      "w_s": 0.4,
+      "w_p": 0.5,
+      "w_r": 0.1
+    }
+  },
+  "default_profile": "balanced",
+  "feasible_only": true,
+  "fixture_only": true,
+  "ranking_ready": false,
+  "weighted_scoring_module_ready": true
+}

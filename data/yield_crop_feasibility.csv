@@ -1,0 +1,8 @@
+crop_id,a2_item,raw_years,processed_years,processed_rows,a2_last_year,economic_years,economic_first_year,economic_last_year,season_equivalence_verified,user_feature_equivalence_verified,status
+blackgram,,0,0,0,,6,2018,2024,False,False,NO_MAPPED_A2_DATA
+chickpea,,0,0,0,,6,2018,2024,False,False,NO_MAPPED_A2_DATA
+lentil,,0,0,0,,6,2018,2024,False,False,NO_MAPPED_A2_DATA
+maize,Maize,56,23,506,2013.0,6,2018,2024,False,False,EXPLORATORY_ONLY
+mungbean,,0,0,0,,6,2018,2024,False,False,NO_MAPPED_A2_DATA
+pigeonpea,,0,0,0,,6,2018,2024,False,False,NO_MAPPED_A2_DATA
+rice,"Rice, paddy",56,23,506,2013.0,6,2018,2024,False,False,EXPLORATORY_ONLY

@@ -1,0 +1,7 @@
+a2_feature,dss_input,compatibility,reason
+avg_temp,temperature,NOT_VERIFIED,Annual country aggregate vs local input
+average_rain_fall_mm_per_year,rainfall,NOT_VERIFIED,Rainfall period and geography differ
+pesticides_tonnes,,UNAVAILABLE,Country total; no user input
+Year,,UNAVAILABLE,Forecast year not specified
+Area,,FIXED_INDIA,Country-level scope
+Item,crop_id,PARTIAL,Only two mapped crops

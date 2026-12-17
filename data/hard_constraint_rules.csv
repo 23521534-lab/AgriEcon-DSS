@@ -1,0 +1,5 @@
+constraint_id,name,rule,status
+HC01,Crop availability,crop_id in alternatives,DEFINED
+HC02,Agronomic suitability,suitability_score >= suitability_min,THRESHOLD_PENDING
+HC03,Economic cost limit,reference_cost * area <= budget,DEFINED_CONDITIONAL
+HC04,Decision data completeness,all required criteria finite and comparable,PENDING_COMPARABILITY_CONFIRMATION

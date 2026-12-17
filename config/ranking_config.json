@@ -1,0 +1,24 @@
+{
+  "task": "T3.8",
+  "scope": "CONDITIONAL_RESEARCH_ONLY",
+  "fixture_only": true,
+  "default_k": 3,
+  "order": [
+    "decision_score",
+    "suitability_score",
+    "estimated_profit",
+    "price_cv",
+    "crop_id"
+  ],
+  "ascending": [
+    false,
+    false,
+    false,
+    true,
+    true
+  ],
+  "tie_policy": "exact_numeric",
+  "rank_type": "ordinal",
+  "ranking_module_ready": true,
+  "decision_engine_ready": false
+}

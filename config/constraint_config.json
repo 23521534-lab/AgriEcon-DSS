@@ -1,0 +1,14 @@
+{
+  "task": "T3.2",
+  "scope": "CONDITIONAL_RESEARCH_ONLY",
+  "suitability_min": null,
+  "example_budget": 30000,
+  "example_area": 1,
+  "example_only": true,
+  "ranking_ready": false,
+  "tests_passed": 16,
+  "tests_total": 16,
+  "comparability_confirmed": false,
+  "HC02_status": "THRESHOLD_PENDING",
+  "HC04_status": "PENDING_COMPARABILITY_CONFIRMATION"
+}
