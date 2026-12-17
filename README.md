@@ -155,26 +155,6 @@ After deployment, Streamlit will provide a public app URL that you can share wit
 
 Whenever you update `app.py` or the data/model files and push the changes to the connected GitHub branch, Streamlit Community Cloud can rebuild the application from that repository.
 
-## 8. Suggested lecturer demo flow
-
-1. Open the dashboard and introduce the five available crop alternatives.
-2. Enter a soil/climate profile and set the cultivation area and budget.
-3. Run AgriEcon-DSS and explain the Random Forest suitability evidence.
-4. Show the Top-K ranking and the weighted contribution of each criterion.
-5. Change the budget to demonstrate feasibility screening.
-6. Switch between risk profiles to demonstrate preference-sensitive ranking.
-7. Compare two alternatives in the Comparative Analysis tab.
-8. Show Sensitivity Analysis and explain the ranking-robustness interpretation.
-9. Open the limitations section to explain the current research scope honestly.
-
----
-
-## 9. Run the tests
-
-```bash
-python tests/run_tests.py
-```
-
 ---
 
 **AgriEcon-DSS · IS254 · Academic research prototype**
