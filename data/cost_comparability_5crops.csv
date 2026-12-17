@@ -1,0 +1,6 @@
+crop_id,years,cost_definition,cost_geography,cost_status,n_years,avg_cost_inr_ha,cost_comparability,comparability_note
+banana,"2020,2021,2022,2023",Cost A (All Sizes),"Kerala, India",observed,4,245026.75,LIMITED,Cost definition and/or geographic granularity differs from reference.
+chickpea,"2020,2021,2022,2023",Projected Cost of Production (A2+FL),India,observed,4,37199.0105,STANDARD,Comparable reference structure: India-level A2+FL.
+maize,"2020,2021,2022,2023",Projected Cost of Production (A2+FL),India,observed,4,42572.5355,STANDARD,Comparable reference structure: India-level A2+FL.
+pigeonpea,"2020,2021,2022,2023",Projected Cost of Production (A2+FL),India,observed,4,34632.45,STANDARD,Comparable reference structure: India-level A2+FL.
+rice,"2020,2021,2022,2023",Projected Cost of Production (A2+FL),India,observed,4,56324.326,STANDARD,Comparable reference structure: India-level A2+FL.
