@@ -123,7 +123,7 @@ if run:
     feas = res[res.rankable]
     top = feas.head(k)
 
-tabs = st.tabs(["Overview", "Recommendations", "Feasibility", "Economic comparison",
+tabs = st.tabs(["Overview", "Top-K Recommendations", "Feasibility Analysis", "Comparative Analysis",
                 "Price risk", "Sensitivity", "Methodology & limitations"])
 t_over, t_rec, t_feas, t_eco, t_risk, t_sens, t_meth = tabs
 need_run = "Set the inputs in the sidebar and click **Run AgriEcon-DSS** to populate this section."
@@ -199,13 +199,13 @@ with t_rec:
             ch.update_layout(xaxis_range=[0, 1], height=120 + 60 * len(top), margin=dict(l=0, r=10, t=40, b=0))
             st.plotly_chart(ch, use_container_width=True)
 
-            st.subheader("Why these rankings?")
+            st.subheader("Explanation: why these rankings?")
             for _, r in top.iterrows():
                 with st.expander(f"#{int(r['rank'])} · {r['crop']}", expanded=(r["rank"] == 1)):
                     q1, q2, q3 = st.columns(3)
                     q1.metric("Suitability contribution", f"+{r.suitability_contribution:.3f}")
                     q2.metric("Profit contribution", f"+{r.profit_contribution:.3f}")
-                    q3.metric("Price-risk penalty", f"−{r.risk_penalty:.3f}")
+                    q3.metric("Price-risk penalty", f"−{r.risk_penalty:.3f}" if r.risk_penalty >= 5e-4 else "0.000")
                     st.write(f"Decision score = {w[0]:.2f} × {r.suitability:.3f} + {w[1]:.2f} × {r.profit_norm:.3f} "
                              f"− {w[2]:.2f} × {r.risk_norm:.3f} = **{r.decision_score:.3f}**")
                     drivers = {"suitability": r.suitability_contribution, "profitability": r.profit_contribution}
@@ -290,7 +290,12 @@ with t_eco:
                     "Criterion": ["Suitability contribution", "Profit contribution", "Price-risk penalty"],
                     CROPS[ca]: [ra.suitability_contribution, ra.profit_contribution, -ra.risk_penalty],
                     CROPS[cb]: [rb.suitability_contribution, rb.profit_contribution, -rb.risk_penalty]})
-                st.bar_chart(contrib.set_index("Criterion"))
+                cl = contrib.melt(id_vars="Criterion", var_name="Crop", value_name="Contribution")
+                fig = px.bar(cl, x="Criterion", y="Contribution", color="Crop", barmode="group",
+                             color_discrete_sequence=[GREEN, "#C9A227"], labels={"Criterion": ""})
+                fig.update_layout(height=320, margin=dict(l=0, r=0, t=10, b=0))
+                st.plotly_chart(fig, use_container_width=True)
+                st.caption("Contribution to each crop's decision score; the price-risk penalty is shown as a negative value.")
 
 # ---------------------------------------------------------------- price risk
 with t_risk:
@@ -369,7 +374,10 @@ with t_meth:
         "three different Banana costs (see table below) — excluded from ranking by default for this reason.\n"
         "5. **Price risk** is a producer-price-index proxy, relative among five crops only.\n"
         "6. **Weights** are user preferences, not empirically elicited.\n"
-        "7. Not field-validated; for academic demonstration only.")
+        "7. **No region or time-horizon input.** The economic data are India-level historical means for "
+        "2020–2023 (Banana: Kerala); the app does not model region-specific or future-season conditions.\n"
+        "8. Price-risk scores do **not** change with the price/cost scenario sliders: they are fixed historical values.\n"
+        "9. Not field-validated; for academic demonstration only.")
     bq = econ[["crop", "expected_cost_inr_ha", "cost_file_avg_inr_ha", "quality_file_avg_cost_inr_ha"]].copy()
     bq.columns = ["Crop", "Baseline file (INR/ha)", "Cost-comparability file (INR/ha)", "Economic-quality file (INR/ha)"]
     st.caption("Cost per hectare as recorded in three project files (used by the app: first column).")
