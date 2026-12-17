@@ -1,6 +1,0 @@
-crop_id,avg_price_inr_kg,avg_yield_kg_ha,avg_cost_inr_ha,avg_revenue_inr_ha,avg_profit_inr_ha,avg_roi,risk_score,economic_quality_flag,economic_quality_note
-banana,32.2975,36202.75,241955.89259636472,1169416.0929999999,927460.2004036353,3.83046645316552,0.6695198714564019,LIMITED_COMPARABILITY,Cost source/definition/geography differs from other crops; interpret cross-crop profitability with sensitivity analysis.
-chickpea,50.3425,1191.625,37199.010500000004,59983.021,22784.0105,0.6134774177899432,0.0696816759912748,STANDARD,Economic inputs suitable for DSS prototype.
-maize,19.15875,3296.65,42572.5355,63289.64475000001,20717.10925,0.4822324029148111,0.0935448321792416,STANDARD,Economic inputs suitable for DSS prototype.
-pigeonpea,68.61875,853.975,34632.45,58306.133,23673.683000000005,0.6775854806018309,1.0,STANDARD,Economic inputs suitable for DSS prototype.
-rice,19.03875,4203.75,56324.326,80208.342875,23884.016875,0.41909428015261047,0.0,STANDARD,Economic inputs suitable for DSS prototype.
